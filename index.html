@@ -96,6 +96,7 @@ a { color: inherit; }
 @keyframes orbit { from { transform: rotate(0) translateX(5px) rotate(0); } to { transform: rotate(360deg) translateX(5px) rotate(-360deg); } }
 .coords b { font-weight: 400; color: var(--paper); min-width: 5ch; font-variant-numeric: tabular-nums; }
 .coords .coords__clock { min-width: 8ch; }
+.coords__xy { display: contents; }
 
 .cursor-label { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
   padding: 7px 10px; border-radius: 4px; background: var(--paper); color: var(--ink); opacity: 0; transform: translate(-999px,-999px); transition: opacity .2s; white-space: nowrap; }
@@ -151,11 +152,26 @@ a.sheet__big:hover { color: var(--signal); }
 .is-fallback .stage, .is-fallback .vignette, .is-fallback .cross, .is-fallback .hud, .is-fallback .cursor-label, .is-fallback .aim { display: none; }
 .is-fallback .index { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; max-width: 760px; margin: 0 auto; padding: 10vh 24px; font-size: 18px; line-height: 1.55; }
 
-@media (max-width: 720px) {
-  .hud--top { flex-direction: column; align-items: flex-start; gap: 12px; }
-  .hud__nav button, .pill { font-size: 13px; padding: 8px 11px; }
+/* Phones (matches reframehk.com): one-row HUD with the iris standing in for the wordmark,
+   and the detail sheet slides up from the bottom edge. */
+@media (max-width: 640px) {
+  .mark { font-size: 21px; }
+  .mark__word { display: none; }
+  .hud__right { gap: 4px; }
+  .hud__nav { gap: 4px; }
+  .hud__nav button { font-size: 13px; padding: 8px 10px; }
+  .hud__count { display: none; }
+  .pill { padding: 8px 10px; }
   .sound__txt { display: none; }
   .coords__xy { display: none; }
+  .sheet { padding: 8px; place-items: end stretch; }
+  .sheet__panel { width: 100%; max-height: 86svh; }
+  .sheet__close { top: 12px; right: 12px; padding: 8px 12px; }
+  .sheet__body { padding: 20px 20px 26px; }
+  .sheet__kicker { padding-right: 96px; min-height: 30px; display: flex; align-items: center; margin-bottom: 14px; }
+  .sheet__media { margin-bottom: 22px; }
+  .sheet dl { grid-template-columns: 7em 1fr; }
+  .sheet li { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hint__pad span, .sound.is-on .eq i { animation: none; }
@@ -189,7 +205,7 @@ a.sheet__big:hover { color: var(--signal); }
 
   <footer class="hud hud--bottom">
     <p class="hint"><span class="hint__pad" aria-hidden="true"><span></span></span><span data-hint>Drag · arrows · ↵ open</span></p>
-    <p class="coords" aria-hidden="true"><span data-tz>LOCAL</span><b class="coords__clock" data-clock>00:00:00</b><span class="coords__xy" style="display:contents"><span>·</span><span>X</span><b data-x>+0000</b><span>Y</span><b data-y>+0000</b></span></p>
+    <p class="coords" aria-hidden="true"><span data-tz>LOCAL</span><b class="coords__clock" data-clock>00:00:00</b><span class="coords__xy"><span>·</span><span>X</span><b data-x>+0000</b><span>Y</span><b data-y>+0000</b></span></p>
   </footer>
 
   <div class="cursor-label" data-label aria-hidden="true"></div>
@@ -775,6 +791,7 @@ function activate(t) {
 }
 
 // ─── sheet ───────────────────────────────────────────────────────────────
+const phoneMq = matchMedia('(max-width: 640px)');   // phones: the sheet slides up from the bottom
 const sheetEl = $('[data-sheet]'), sheetBody = $('[data-sheet-body]'), sheetPanel = sheetEl.querySelector('.sheet__panel'), sheetBack = sheetEl.querySelector('.sheet__backdrop');
 function sheetHTML(t) {
   if (t.kind === 'project') {
@@ -806,7 +823,8 @@ function openSheet(t) {
   gsap.killTweensOf([sheetPanel, sheetBack, ...sheetBody.children]);
   sheetBody.scrollTop = 0;
   gsap.to(sheetBack, { opacity: 1, duration: 0.4 });
-  gsap.fromTo(sheetPanel, { opacity: 0, y: 48, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: reduced ? 0.01 : 0.7, ease: 'expo.out' });
+  gsap.fromTo(sheetPanel, phoneMq.matches ? { opacity: 1, yPercent: 100, y: 16, scale: 1 } : { opacity: 0, yPercent: 0, y: 48, scale: 0.96 },
+    { opacity: 1, yPercent: 0, y: 0, scale: 1, duration: reduced ? 0.01 : 0.7, ease: 'expo.out' });
   gsap.fromTo(sheetBody.children, { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.65, stagger: 0.06, delay: reduced ? 0 : 0.12, ease: 'power3.out' });
   const copy = sheetBody.querySelector('[data-copy]');
   if (copy) copy.addEventListener('click', async () => {
@@ -823,7 +841,8 @@ function closeSheet() {
   if (!sheetOpen) return;
   sheetOpen = false; sheetEl.setAttribute('aria-hidden', 'true');
   gsap.to(sheetBack, { opacity: 0, duration: 0.35 });
-  gsap.to(sheetPanel, { opacity: 0, y: 28, scale: 0.97, duration: reduced ? 0.01 : 0.35, ease: 'power2.in', onComplete: () => sheetEl.classList.remove('is-open') });
+  gsap.to(sheetPanel, { ...(phoneMq.matches ? { yPercent: 100, y: 16 } : { opacity: 0, y: 28, scale: 0.97 }),
+    duration: reduced ? 0.01 : 0.35, ease: 'power2.in', onComplete: () => sheetEl.classList.remove('is-open') });
   lastInput = performance.now();
 }
 sheetEl.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeSheet));
